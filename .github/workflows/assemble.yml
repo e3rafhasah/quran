@@ -3,7 +3,6 @@ on:
   push:
     paths:
       - '*-index-source.html'
-      - 'parts/**'
 permissions:
   contents: write
 jobs:
@@ -11,14 +10,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build index.html from the uploaded source
+      - name: Build index.html from the newest uploaded source
         run: |
-          if ls *-index-source.html >/dev/null 2>&1; then
-            src=$(ls -1 *-index-source.html | head -1)
-            cp "$src" index.html
-          elif ls parts/*.part >/dev/null 2>&1; then
-            ls -1 parts/*.part | sort -V | xargs cat > index.html
-          fi
+          src=$(ls -1 *-index-source.html | sort -V | tail -1)
+          echo "using $src"
+          cp "$src" index.html
           wc -c index.html
       - name: Commit the assembled file
         run: |
