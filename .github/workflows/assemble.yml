@@ -11,9 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build index.html from the newest uploaded source
+      - name: Build index.html from the largest uploaded source
         run: |
-          src=$(ls -1 *index-source.html | sort -V | tail -1)
+          src=$(ls -S *index-source.html | head -1)
           echo "using $src"
           cp "$src" index.html
           wc -c index.html
