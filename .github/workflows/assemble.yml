@@ -2,6 +2,7 @@ name: assemble
 on:
   push:
     paths:
+      - '*-index-source.html'
       - 'parts/**'
 permissions:
   contents: write
@@ -10,13 +11,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Join parts into index.html
+      - name: Build index.html from the uploaded source
         run: |
-          ls -1 parts/*.part | sort -V | xargs cat > index.html
+          if ls *-index-source.html >/dev/null 2>&1; then
+            src=$(ls -1 *-index-source.html | head -1)
+            cp "$src" index.html
+          elif ls parts/*.part >/dev/null 2>&1; then
+            ls -1 parts/*.part | sort -V | xargs cat > index.html
+          fi
           wc -c index.html
       - name: Commit the assembled file
         run: |
           git config user.name "assemble-bot"
           git config user.email "assemble@users.noreply.github.com"
           git add index.html
-          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "assemble index.html from parts" && git push; fi
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "assemble index.html" && git push; fi
