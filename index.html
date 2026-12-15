@@ -297,7 +297,7 @@ body.dark #tsText .tw.miss{background:#3a3218;color:#f0d089}
 .tscard .big{font-family:var(--ui);font-size:2rem;font-weight:800;color:var(--accent);text-align:center}
 .tscard .sub{font-size:12.5px;color:var(--muted);text-align:center;margin-top:4px}
 .tserr{padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px;line-height:1.7}
-.tserr b{color:#a3231b}
+.tserr b{color:#a3231b;margin-inline-end:7px}
 .tserr .ref{font-size:11.5px;color:var(--muted);display:block}
 .tsmic{width:64px;height:64px;border-radius:50%;background:var(--accent);color:#fff;font-size:26px;display:grid;place-items:center;margin:6px auto 10px}
 .tsmic.live{animation:pulse 1.4s infinite}
@@ -2495,6 +2495,10 @@ function tsRepaint(i){
   if(i===TS.P) cls+=' cur';
   el.className=cls;
 }
+function tsClearCur(){
+  var els=document.querySelectorAll('#tsText .tw.cur');
+  for(var i=0;i<els.length;i++){ if(els[i].id!=='tw-'+TS.P) els[i].classList.remove('cur'); }
+}
 function tsScroll(){
   var el=$('tw-'+TS.P); if(!el) return;
   var r=el.getBoundingClientRect();
@@ -2556,7 +2560,7 @@ function tsAlign(hypText){
   }
   if(lastExp>=0) TS.P=Math.min(TS.E.length-1, lastExp+1);
   TS.lastMatchAt=Date.now();
-  tsRepaint(TS.P-1); tsRepaint(TS.P);
+  tsClearCur(); tsRepaint(TS.P-1); tsRepaint(TS.P);
   tsScroll(); tsStatus(); tsFollowPage();
 }
 function tsNote(i, kind){
@@ -2655,6 +2659,7 @@ function tsStart(){
   document.body.classList.add('ts-on');
   $('tsStartBtn').classList.add('hidden');
   $('tsStopBtn').classList.remove('hidden');
+  var mic=$('tsMic'); if(mic) mic.classList.add('live');
   $('tsScore').innerHTML='';
   TS.on=true;
   if(!tsStartDeepgram() && !tsStartBrowser()){ tsStop(); }
@@ -2664,10 +2669,17 @@ function tsStop(){
   if(TS.rec){ try{ TS.rec.stop(); }catch(e){} TS.rec=null; }
   TS.listening=false;
   if(TS.dg){ try{ TS.dg.ws.close(); TS.dg.ac.close(); TS.dg.stream.getTracks().forEach(function(t){t.stop();}); }catch(e){} TS.dg=null; }
-  document.body.classList.remove('ts-on');
+  var mic=$('tsMic'); if(mic) mic.classList.remove('live');
+  $('tsStartBtn').textContent='ابدأ من جديد';
   $('tsStartBtn').classList.remove('hidden');
   $('tsStopBtn').classList.add('hidden');
   tsScore();
+  var any=false; for(var q=0;q<TS.st.length;q++){ if(TS.st[q]){ any=true; break; } }
+  var stl=$('tsStatus');
+  if(any && stl){ var dn=0; for(var z=0;z<TS.st.length;z++){ if(TS.st[z]===1) dn++; }
+    stl.innerHTML='خلصت الجلسة · <b>'+arNum(dn)+'</b> من <b>'+arNum(TS.E.length)+'</b> كلمة'; }
+  var sc=$('tsScore');
+  if(any && sc){ setTimeout(function(){ try{ sc.scrollIntoView({block:'start',behavior:'smooth'}); }catch(e){} },80); }
 }
 function tsScore(){
   var ok=0, bad=0, miss=0;
