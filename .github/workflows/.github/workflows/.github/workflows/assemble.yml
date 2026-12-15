@@ -1,0 +1,22 @@
+name: assemble
+on:
+  push:
+    paths:
+      - 'parts/**'
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Join parts into index.html
+        run: |
+          ls -1 parts/*.part | sort -V | xargs cat > index.html
+          wc -c index.html
+      - name: Commit the assembled file
+        run: |
+          git config user.name "assemble-bot"
+          git config user.email "assemble@users.noreply.github.com"
+          git add index.html
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "assemble index.html from parts" && git push; fi
