@@ -2465,7 +2465,9 @@ function tsLev(a,b,max){
 function tsBuildScope(mode, surah, from, to){
   var list=[];
   if(mode==='page'){
-    var r=pageRange(PV.page), a=loc(r[0]), b=loc(r[1]);
+    var p0=PV.page, p1=Math.min(604, p0+2);
+    var r=pageRange(p0), a=loc(r[0]);
+    var r2=pageRange(p1), b=loc(r2[1]);
     var g0=gnum(a.s,a.a), g1=gnum(b.s,b.a);
     for(var g=g0;g<=g1;g++) tsPushAyah(list,g);
   } else {
@@ -2726,7 +2728,7 @@ function tsPanel(){
   var p=PV.page;
   var h='';
   h+='<div class="seg" id="tsSeg"><button data-m="page" class="on">الصفحة الحالية</button><button data-m="range">مقطع</button></div>';
-  h+='<div id="tsPageBox" style="margin-top:12px"><div class="note">هيسمّع صفحة '+arNum(p)+' ('+esc(pvSurahOfPage(p))+').</div></div>';
+  h+='<div id="tsPageBox" style="margin-top:12px"><div class="note">هيسمّع من صفحة '+arNum(p)+' ('+esc(pvSurahOfPage(p))+')، والتطبيق يقلّب لوحده لما تخلص الصفحة.</div></div>';
   h+='<div id="tsRangeBox" class="hidden" style="margin-top:12px">'+
      '<div class="row"><div class="lbl">السورة</div><select class="inp" id="tsSurah" style="width:170px;padding:9px 30px 9px 10px">'+hzSurahOptions()+'</select></div>'+
      '<div class="row"><div class="lbl">من الآية</div><input class="num" id="tsFrom" type="number" min="1" inputmode="numeric"></div>'+
@@ -2859,6 +2861,10 @@ function pwRepaint(i){
     var pr=document.querySelector('#tsPage .pww.cur');
     if(pr && pr!==el) pr.classList.remove('cur');
     cls+=' cur';
+    var rc=el.getBoundingClientRect();
+    if(rc.top<150 || rc.bottom>window.innerHeight-150){
+      try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e2){}
+    }
   }
   if(el.className!==cls) el.className=cls;
 }
