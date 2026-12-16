@@ -303,6 +303,21 @@ body.dark #tsText .tw.miss{background:#3a3218;color:#f0d089}
 .tsmic.live{animation:pulse 1.4s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(15,107,82,.45)}70%{box-shadow:0 0 0 18px rgba(15,107,82,0)}100%{box-shadow:0 0 0 0 rgba(15,107,82,0)}}
 
+/* ---------- phase 6b: mushaf page in tasmee ---------- */
+#tsPage{font-size:20px;line-height:1.95;direction:rtl;text-align:center;padding:4px 2px 10px;overflow:hidden}
+#tsPage .pwhdr{font-family:var(--ui);font-size:13px;font-weight:700;color:var(--accent);border:1px solid var(--line);
+  border-radius:9px;background:var(--bg2);padding:5px 10px;margin:2px 6px 10px;text-align:center}
+#tsPage .pwline{white-space:nowrap;overflow:hidden;text-align:center;padding:0 2px}
+#tsPage .pww{padding:0 1px;border-radius:3px;transition:background-color .12s,color .12s}
+#tsPage .pww.ok{color:color-mix(in srgb,var(--accent) 82%,var(--fg))}
+#tsPage .pww.cur{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent)}
+#tsPage .pww.bad{background:#fde2e1;color:#a3231b}
+#tsPage .pww.miss{background:#fdf1c6;color:#8a6a12;text-decoration:line-through}
+body.dark #tsPage .pww.bad{background:#3a1d1a;color:#ffb4ab}
+body.dark #tsPage .pww.miss{background:#3a3218;color:#f0d089}
+#tsPage .pwend{color:var(--accent);padding:0 2px}
+#tsPage .pwload{font-family:var(--ui);font-size:13px;color:var(--muted);text-align:center;padding:24px 0}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -2494,6 +2509,7 @@ function tsRepaint(i){
   if(st===1) cls+=' ok'; else if(st===2) cls+=' bad'; else if(st===3) cls+=' miss';
   if(i===TS.P) cls+=' cur';
   el.className=cls;
+  if(typeof pwRepaint==='function') pwRepaint(i);
 }
 function tsClearCur(){
   var els=document.querySelectorAll('#tsText .tw.cur');
@@ -2580,7 +2596,7 @@ function tsFollowPage(){
   if(!PV.on) return;
   var w=TS.E[TS.P]; if(!w) return;
   var p=pageOf(gnum(w.s,w.a));
-  if(p!==PV.page) pvShow(p);
+  if(p!==PV.page){ pvShow(p); pwRender(p); }
 }
 
 /* ---------- recognisers ---------- */
@@ -2601,7 +2617,7 @@ function tsStartBrowser(){
     if(hyp && hyp!==TS.lastHyp){ TS.lastHyp=hyp; tsAlign(hyp); }
   };
   rec.onerror=function(e){
-    if(e.error==='not-allowed'||e.error==='service-not-allowed'){ toast('لازم تسمح بالمايك'); tsStop(); }
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){ toast('لازم تسمح بالمايك'); tsStop(true); }
   };
   rec.onend=function(){ if(TS.on && TS.listening){ try{ rec.start(); }catch(err){} } };
   try{ rec.start(); }catch(e){ toast('مش قادر أفتح المايك'); return false; }
@@ -2655,16 +2671,16 @@ function tsStart(){
   if(!TS.E.length){ toast('مفيش نص في النطاق ده'); return; }
   TS.st = TS.E.map(function(){ return 0; });
   TS.P=0; TS.errors=[]; TS.lastHyp=''; TS.lastMatchAt=Date.now(); TS.startedAt=Date.now();
-  tsRender(); tsStatus();
+  tsRender(); tsStatus(); tsView();
   document.body.classList.add('ts-on');
   $('tsStartBtn').classList.add('hidden');
   $('tsStopBtn').classList.remove('hidden');
   var mic=$('tsMic'); if(mic) mic.classList.add('live');
   $('tsScore').innerHTML='';
   TS.on=true;
-  if(!tsStartDeepgram() && !tsStartBrowser()){ tsStop(); }
+  if(!tsStartDeepgram() && !tsStartBrowser()){ tsStop(true); }
 }
-function tsStop(){
+function tsStop(silent){
   TS.on=false;
   if(TS.rec){ try{ TS.rec.stop(); }catch(e){} TS.rec=null; }
   TS.listening=false;
@@ -2673,6 +2689,7 @@ function tsStop(){
   $('tsStartBtn').textContent='ابدأ من جديد';
   $('tsStartBtn').classList.remove('hidden');
   $('tsStopBtn').classList.add('hidden');
+  if(silent){ var s0=$('tsScore'); if(s0) s0.innerHTML=''; return; }
   tsScore();
   var any=false; for(var q=0;q<TS.st.length;q++){ if(TS.st[q]){ any=true; break; } }
   var stl=$('tsStatus');
@@ -2716,6 +2733,7 @@ function tsPanel(){
      '<div class="row"><div class="lbl">إلى الآية</div><input class="num" id="tsTo" type="number" min="1" inputmode="numeric"></div></div>';
   h+='<div class="tsmic" id="tsMic">'+MIC_SVG+'</div>';
   h+='<div id="tsStatus"></div>';
+  h+='<div id="tsPage"></div>';
   h+='<div id="tsText"></div>';
   h+='<div id="tsScore"></div>';
   box.innerHTML=h;
@@ -2729,7 +2747,7 @@ function tsPanel(){
   Array.prototype.forEach.call($('tsSeg').querySelectorAll('button'), function(b){
     b.addEventListener('click', function(){
       Array.prototype.forEach.call($('tsSeg').querySelectorAll('button'), function(x){ x.classList.remove('on'); });
-      b.classList.add('on'); TS.scopeMode=b.dataset.m;
+      b.classList.add('on'); TS.scopeMode=b.dataset.m; tsView();
       $('tsPageBox').classList.toggle('hidden', TS.scopeMode!=='page');
       $('tsRangeBox').classList.toggle('hidden', TS.scopeMode!=='range');
     });
@@ -2762,6 +2780,97 @@ function tsOpen(){ closeAll(); tsPanel(); document.body.classList.add('ts-on'); 
   }
 })();
 
+/* ================= phase 6b: mushaf page render for tasmee ================= */
+var PW={pages:{},fonts:{},page:0};
+var PW_CHUNKS=[[1,40,'pw-1.json'],[41,200,'pw-2.json'],[201,400,'pw-3.json'],[401,604,'pw-4.json']];
+function pwChunk(p){ for(var i=0;i<PW_CHUNKS.length;i++){ if(p>=PW_CHUNKS[i][0]&&p<=PW_CHUNKS[i][1]) return PW_CHUNKS[i]; } return null; }
+function pwFont(p){
+  var name='QPC'+p;
+  if(PW.fonts[p]) return document.fonts.load('20px '+name).then(function(){ return name; });
+  var st=document.createElement('style');
+  st.textContent="@font-face{font-family:'"+name+"';src:url('https://static.qurancdn.com/fonts/quran/hafs/v2/woff2/p"+p+".woff2') format('woff2');font-display:block}";
+  document.head.appendChild(st);
+  PW.fonts[p]=st;
+  return document.fonts.load('20px '+name).then(function(){ return name; });
+}
+function pwGet(p){
+  if(PW.pages[p]) return Promise.resolve(PW.pages[p]);
+  var c=pwChunk(p);
+  if(!c) return Promise.reject(new Error('no chunk'));
+  return fetch(c[2],{cache:'force-cache'}).then(function(r){ return r.json(); }).then(function(d){
+    for(var k in d) PW.pages[k]=d[k];
+    return PW.pages[p];
+  });
+}
+function pwPrefetch(p){ try{ pwGet(p); pwFont(p); }catch(e){} }
+function pwRender(p){
+  var box=$('tsPage'); if(!box) return;
+  if(PW.page===p && box.getAttribute('data-done')==='1'){ pwPaintAll(); return; }
+  PW.page=p;
+  box.setAttribute('data-done','0');
+  box.innerHTML='<div class="pwload">بيجهّز صفحة '+arNum(p)+'…</div>';
+  Promise.all([pwGet(p),pwFont(p)]).then(function(r){
+    var data=r[0], fam=r[1];
+    if(!data){ box.innerHTML='<div class="pwload">الصفحة دي مش متاحة دلوقتي</div>'; return; }
+    var html='<div class="pwhdr">'+esc(pvSurahOfPage(p))+'</div>';
+    var cnt={};
+    for(var i=0;i<data.lines.length;i++){
+      var L=data.lines[i];
+      html+='<div class="pwline">';
+      for(var j=0;j<L.w.length;j++){
+        var w=L.w[j], k=String(w.k).split(':');
+        if(w.n==='end'){ html+='<span class="pwend">'+w.c+'</span>'; continue; }
+        var key=k[0]+':'+k[1];
+        cnt[key]=(cnt[key]||0)+1;
+        html+='<span class="pww" data-k="'+key+':'+cnt[key]+'">'+w.c+'</span>';
+      }
+      html+='</div>';
+    }
+    box.innerHTML=html;
+    box.style.fontFamily="'"+fam+"', 'AmiriQuran', serif";
+    pwFit(box);
+    box.setAttribute('data-done','1');
+    pwPaintAll();
+  }).catch(function(){ box.innerHTML='<div class="pwload">الصفحة دي مش متاحة دلوقتي</div>'; });
+}
+function pwFit(box){
+  var w=box.clientWidth||340;
+  box.style.fontSize='20px';
+  var lines=box.querySelectorAll('.pwline'), max=0;
+  for(var i=0;i<lines.length;i++){ var lw=lines[i].scrollWidth; if(lw>max) max=lw; }
+  if(max>0){
+    var fs=20*(w-10)/max;
+    fs=Math.max(10,Math.min(30,fs));
+    box.style.fontSize=fs.toFixed(2)+'px';
+  }
+}
+function pwPaintAll(){
+  if(!TS.E.length) return;
+  for(var i=0;i<TS.st.length;i++){ if(TS.st[i]) pwRepaint(i); }
+  pwRepaint(TS.P);
+}
+function pwRepaint(i){
+  var w=TS.E[i]; if(!w) return;
+  var el=document.querySelector('#tsPage .pww[data-k="'+w.s+':'+w.a+':'+(w.wi+1)+'"]');
+  if(!el) return;
+  var st=TS.st[i], cls='pww';
+  if(st===1) cls+=' ok'; else if(st===2) cls+=' bad'; else if(st===3) cls+=' miss';
+  if(i===TS.P){
+    var pr=document.querySelector('#tsPage .pww.cur');
+    if(pr && pr!==el) pr.classList.remove('cur');
+    cls+=' cur';
+  }
+  if(el.className!==cls) el.className=cls;
+}
+function tsView(){
+  var pg=$('tsPage'), tx=$('tsText');
+  if(!pg||!tx) return;
+  var pageMode=(TS.scopeMode==='page');
+  pg.classList.toggle('hidden', !pageMode);
+  tx.classList.toggle('hidden', pageMode);
+  if(pageMode){ pwRender(PV.page); pwPrefetch(PV.page); }
+}
+
 /* expose a tiny hook for automated checks */
 window.__quran = { total:TOTAL, surahs:SUR.length, gnum:gnum, recUrl:recUrl,
   state:function(){return S;}, audio:function(){return audio;}, playback:function(){return pb;},
@@ -2771,7 +2880,8 @@ window.__quran = { total:TOTAL, surahs:SUR.length, gnum:gnum, recUrl:recUrl,
   setKhatmah:function(o){ KH=o; saveKH(); renderKhatmah(); },
   hz:function(){ return HZ; }, hzStart:hzStart, hzStop:hzStop, hzApply:hzApply,
   hzLevel:hzLevel, hzSet:hzSet, hzTarget:hzTarget, hzNextWord:hzNextWord, hzRevealTarget:hzRevealTarget,
-  hzGrade:hzGrade, hzRenderPanel:hzRenderPanel, hzRenderProgress:hzRenderProgress, hzMemorisedCount:hzMemorisedCount,
+  pw:function(){ return PW; }, pwRender:pwRender, tsView:tsView,
+    hzGrade:hzGrade, hzRenderPanel:hzRenderPanel, hzRenderProgress:hzRenderProgress, hzMemorisedCount:hzMemorisedCount,
   off:function(){ return OFF; }, offRender:offRender, offDownload:offDownload, offCachedMap:offCachedMap,
   offUrls:offUrls, offDelete:offDelete, offCancel:offCancel, offStorage:offStorage,
   pv:function(){return PV;}, pvShow:pvShow, pvTurn:pvTurn, pvSet:pvSet, pvPlay:pvPlay, pageOf:pageOf,

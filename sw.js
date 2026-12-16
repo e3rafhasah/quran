@@ -1,13 +1,17 @@
 /* القرآن الكريم — service worker
    يعمل من غير إنترنت: يخزّن التطبيق نفسه، وصوت الآيات اللي المستخدم نزّلها. */
-var VERSION = 'v3';
+var VERSION = 'v6';
 var SHELL = 'quran-shell-' + VERSION;
-var AUDIO = 'quran-audio-' + VERSION;
+var AUDIO = 'quran-audio-v3';
+var IMG = 'quran-pages-v1';
+var FONT = 'quran-fonts-v1';
 var AUDIO_HOST = 'cdn.islamic.network';
+var IMG_HOSTS = ['cdn.jsdelivr.net', 'raw.githubusercontent.com'];
 var SHELL_FILES = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './pages-data.json',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
@@ -28,7 +32,7 @@ self.addEventListener('activate', function (e) {
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        if (k !== SHELL && k !== AUDIO) return caches.delete(k);
+        if (k !== SHELL && k !== AUDIO && k !== IMG && k !== FONT) return caches.delete(k);
       }));
     }).then(function () { return self.clients.claim(); })
   );
@@ -50,6 +54,32 @@ self.addEventListener('fetch', function (e) {
           if (hit) return hit;
           return fetch(req);
         });
+      }).catch(function () { return fetch(req); })
+    );
+    return;
+  }
+
+  /* mushaf page fonts (one per page): keep them after the first visit */
+  if (url.hostname === 'static.qurancdn.com') {
+    e.respondWith(
+      caches.open(FONT).then(function (c) {
+        return c.match(url.href).then(function (hit) {
+          if (hit) return hit;
+          return fetch(req).then(function (res) {
+            if (res && res.ok) c.put(url.href, res.clone());
+            return res;
+          });
+        });
+      }).catch(function () { return fetch(req); })
+    );
+    return;
+  }
+
+  /* mushaf page images: serve the downloaded copy when there is one */
+  if (IMG_HOSTS.indexOf(url.hostname) >= 0) {
+    e.respondWith(
+      caches.open(IMG).then(function (c) {
+        return c.match(url.href, { ignoreVary: true }).then(function (hit) { return hit || fetch(req); });
       }).catch(function () { return fetch(req); })
     );
     return;
@@ -92,18 +122,19 @@ var cancelled = Object.create(null);
 
 self.addEventListener('message', function (e) {
   var d = e.data || {};
-  if (d.type === 'cache-audio') { e.waitUntil(cacheAudio(d, e.source)); }
+  if (d.type === 'cache-audio') { e.waitUntil(cacheAudio(d, e.source, AUDIO)); }
+  else if (d.type === 'cache-images') { e.waitUntil(cacheAudio(d, e.source, IMG)); }
   else if (d.type === 'cancel-audio') { cancelled[d.tag] = true; }
   else if (d.type === 'delete-audio') { e.waitUntil(deleteAudio(d, e.source)); }
 });
 
 function reply(client, msg) { if (client && client.postMessage) client.postMessage(msg); }
 
-async function cacheAudio(d, client) {
+async function cacheAudio(d, client, cacheName) {
   var tag = d.tag || 'x';
   cancelled[tag] = false;
   var urls = d.urls || [];
-  var cache = await caches.open(AUDIO);
+  var cache = await caches.open(cacheName || AUDIO);
   var total = urls.length, done = 0, failed = 0;
   var queue = urls.slice();
   var WORKERS = 4;
