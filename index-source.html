@@ -316,6 +316,7 @@ body.dark #tsText .tw.miss{background:#3a3218;color:#f0d089}
 body.dark #tsPage .pww.bad{background:#3a1d1a;color:#ffb4ab}
 body.dark #tsPage .pww.miss{background:#3a3218;color:#f0d089}
 #tsPage .pwend{color:var(--accent);padding:0 2px}
+.tsnote{font-family:var(--ui);font-size:12px;color:var(--muted);text-align:center;line-height:1.65;padding:0 14px;margin:-2px 0 10px}
 #tsPage .pwload{font-family:var(--ui);font-size:13px;color:var(--muted);text-align:center;padding:24px 0}
 
 </style>
@@ -2734,6 +2735,7 @@ function tsPanel(){
      '<div class="row"><div class="lbl">من الآية</div><input class="num" id="tsFrom" type="number" min="1" inputmode="numeric"></div>'+
      '<div class="row"><div class="lbl">إلى الآية</div><input class="num" id="tsTo" type="number" min="1" inputmode="numeric"></div></div>';
   h+='<div class="tsmic" id="tsMic">'+MIC_SVG+'</div>';
+  h+='<div class="tsnote">الصوت بيتبعت لخدمة تحويل الكلام في المتصفح، والتسميع محتاج إنترنت.</div>';
   h+='<div id="tsStatus"></div>';
   h+='<div id="tsPage"></div>';
   h+='<div id="tsText"></div>';
